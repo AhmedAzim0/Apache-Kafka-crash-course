@@ -1,5 +1,5 @@
 # Kafka Cluster Testing
-
+## before strating insure that the dataset is in the root 
 ## 1. Start the cluster
 
 Run in PowerShell from the project directory:
@@ -90,10 +90,7 @@ docker exec -it kafka-3 bash
 Then:
 
 ``` bash
-kafka-console-consumer \
-  --bootstrap-server kafka-1:9092,kafka-2:9092,kafka-3:9092 \
-  --topic sensor-telemetry \
-  --from-beginning
+kafka-console-consumer \--bootstrap-server kafka-1:9092,kafka-2:9092,kafka-3:9092 \--topic sensor-telemetry \--from-beginning
 ```
 
 ### Stop kafka-1
@@ -116,8 +113,7 @@ docker exec -it kafka-2 bash
 ``` bash
 kafka-topics --bootstrap-server kafka-2:9092 \--describe --topic sensor-telemetry
 
-kafka-metadata-quorum --bootstrap-server kafka-2:9092 \
-  describe --status
+kafka-metadata-quorum --bootstrap-server kafka-2:9092 \describe --status
 ```
 
 Observe:
@@ -139,8 +135,7 @@ docker start kafka-1
 After it rejoins, inspect the topic again:
 
 ``` bash
-kafka-topics --bootstrap-server kafka-2:9092 \
-  --describe --topic sensor-telemetry
+kafka-topics --bootstrap-server kafka-2:9092 \--describe --topic sensor-telemetry
 ```
 
 Check that replicas return to the ISR as they catch up.
