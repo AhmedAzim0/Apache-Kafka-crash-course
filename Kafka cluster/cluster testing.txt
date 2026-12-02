@@ -1,0 +1,58 @@
+Step 1: Create a Replicated Topic Across the Cluster
+Let's verify that our nodes are talking to each other by creating a production-grade topic. We want a topic named sensor-telemetry with 3 partitions and a replication factor of 2 (meaning every partition's data is stored on two different brokers for redundancy).
+
+Run this command inside kafka-1:
+
+Bash
+docker exec -it kafka-1 kafka-topics --create \
+  --topic sensor-telemetry \
+  --bootstrap-server kafka-1:9092 \
+  --partitions 3 \
+  --replication-factor 2
+Verification: Run the describe command to inspect which node leads each partition and which nodes are assigned as replicas:
+
+Bash
+docker exec -it kafka-1 kafka-topics --describe \
+  --topic sensor-telemetry \
+  --bootstrap-server kafka-1:9092
+What you should see: An output showing Partitions 0, 1, and 2 spread across kafka-1 and kafka-2, with leader nodes assigned and In-Sync Replicas (ISRs) synchronized. You can also inspect this visually right away by opening Kafka UI at http://localhost:8080.
+
+Step 2: Inspecting the KRaft Metadata Topic (@metadata)
+In legacy ZooKeeper clusters, metadata lived in ZooKeeper. In our modern KRaft cluster, metadata is stored inside Kafka itself in an internal system topic called @metadata.
+
+Let's look inside that internal metadata log:
+
+Bash
+docker exec -it kafka-1 kafka-console-consumer \
+  --bootstrap-server kafka-1:9092 \
+  --topic @metadata \
+  --from-beginning \
+  --max-messages 5
+What you will see: Raw binary metadata records containing partition assignments, broker registrations, and Raft consensus log entries. This proves that Kafka manages its own metadata natively without any external dependencies!
+
+Step 3: Chaos Testing — Killing a Broker/Controller Node
+Let's see how our 3-node Raft quorum and replication handle a sudden node crash.
+
+Start a producer streaming messages to our topic in one terminal window:
+
+Bash
+docker exec -it kafka-1 kafka-console-producer \
+  --broker-list kafka-1:9092 \
+  --topic sensor-telemetry
+(Type a few test messages like temperature=22.4, status=ok, and hit Enter after each).
+
+Simulate a sudden crash by forcefully stopping kafka-2 in another terminal:
+
+Bash
+docker stop kafka-2
+Observe the Resiliency:
+
+Because kafka-1 and controller-3 are still alive, our KRaft metadata quorum (2 out of 3 voters) maintains a majority vote, so the cluster does not experience a split-brain or lose metadata availability.
+
+If any partitions had leaders on kafka-2, the remaining controllers instantly elect new leaders, and production/consumption continues seamlessly.
+
+Bring the node back up:
+
+Bash
+docker start kafka-2
+(Watch the logs (docker logs kafka-2) as it catches up on missed log segments via Raft replication and rejoins the cluster).
